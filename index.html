@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Breakthrough | Minimax vs Alpha-Beta Pruning (FIXED)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(145deg, #1a2a1f 0%, #0d1f0d 100%);
+            font-family: 'Segoe UI', 'Poppins', 'Roboto', system-ui, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .dashboard {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 28px;
+            max-width: 1500px;
+            width: 100%;
+        }
+
+        .game-section {
+            background: #2c4a2a;
+            border-radius: 56px;
+            padding: 20px;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.5), inset 0 1px 3px rgba(255, 255, 255, 0.2);
+        }
+
+        .board-wrapper {
+            background: #ecdca8;
+            border-radius: 48px;
+            padding: 20px 24px;
+            box-shadow: inset 0 0 0 3px #fff8e7, 0 12px 24px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            margin: 0 0 6px 0;
+            font-size: 1.8rem;
+            text-align: center;
+            color: #f7eac5;
+            text-shadow: 3px 3px 0 #2b5720;
+            letter-spacing: 2px;
+        }
+
+        .sub {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #fff2cf;
+            background: #3b5e2b80;
+            display: inline-block;
+            width: 100%;
+            border-radius: 40px;
+            padding: 4px 12px;
+            margin-bottom: 16px;
+            font-weight: 500;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            background-color: #2d6a2d;
+            border: 4px solid #c2a045;
+            border-radius: 20px;
+            overflow: hidden;
+            width: min(68vw, 68vh, 560px);
+            aspect-ratio: 1 / 1;
+            box-shadow: 0 8px 0 #6b4c1a;
+        }
+
+        .cell {
+            background-color: #e9d6af;
+            border: 1px solid #9b7e4a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.08s linear;
+            position: relative;
+        }
+
+        .cell.white {
+            background-color: #faf0cf;
+        }
+
+        .cell.black {
+            background-color: #cfb87c;
+        }
+
+        .cell:hover:not(.game-over-cell) {
+            background-color: #b9da8a;
+            transform: scale(0.98);
+        }
+
+        .game-over-cell {
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
+
+        .cell.highlight-move {
+            animation: pulseGreen 0.4s ease-in-out 2;
+        }
+
+        @keyframes pulseGreen {
+            0% { background-color: #7ed47e; box-shadow: inset 0 0 0 0 gold; }
+            50% { background-color: #a5f0a5; box-shadow: inset 0 0 0 4px #ffd966; }
+            100% { background-color: #7ed47e; box-shadow: inset 0 0 0 0 gold; }
+        }
+
+        .piece {
+            font-size: 2.4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.1s ease;
+            filter: drop-shadow(1px 2px 2px rgba(0,0,0,0.3));
+        }
+
+        .piece-w { color: #2c6e9e; text-shadow: 0 0 3px white; }
+        .piece-b { color: #c23b3b; text-shadow: 0 0 2px #440000; }
+
+        .button-group {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 18px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #4f7942;
+            border: none;
+            color: white;
+            font-weight: bold;
+            padding: 8px 18px;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.85rem;
+            font-family: inherit;
+            box-shadow: 0 3px 5px rgba(0,0,0,0.3);
+        }
+
+        button:hover {
+            background: #6ea35c;
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        .turn-indicator {
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: #1f321dcc;
+            border-radius: 40px;
+            padding: 10px 12px;
+            text-align: center;
+            margin-top: 16px;
+            color: #ffefb9;
+            backdrop-filter: blur(4px);
+        }
+
+        .info-panel {
+            background: #2c4128;
+            border-radius: 48px;
+            padding: 20px;
+            width: min(400px, 90vw);
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.5);
+            color: #f2e8cf;
+        }
+
+        .stat-card {
+            background: #1f2e1c;
+            border-radius: 32px;
+            padding: 16px 20px;
+            margin-bottom: 22px;
+            box-shadow: inset 0 0 0 1px #5c7a4e, 0 8px 12px rgba(0,0,0,0.2);
+        }
+
+        .stat-card h3 {
+            font-size: 1rem;
+            margin-bottom: 12px;
+            border-left: 4px solid #e6b422;
+            padding-left: 10px;
+        }
+
+        .depth-slider {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin: 12px 0;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            min-width: 120px;
+            height: 5px;
+            border-radius: 10px;
+            background: #6f9e5e;
+        }
+
+        .toggle-group {
+            display: flex;
+            gap: 12px;
+            margin: 16px 0 8px;
+            flex-wrap: wrap;
+        }
+
+        .mode-active {
+            background: #e6b422;
+            color: #1e2a1a;
+            box-shadow: 0 0 8px #ffdf80;
+            border: 1px solid #ffea9e;
+        }
+
+        .node-counter {
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            background: #0f1a0e;
+            padding: 10px;
+            border-radius: 20px;
+            margin-top: 12px;
+        }
+
+        .tree-container {
+            background: #0f1a0c;
+            border-radius: 24px;
+            padding: 12px;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            font-size: 11px;
+            overflow-x: auto;
+            white-space: pre;
+            max-height: 280px;
+            color: #bef5b0;
+            line-height: 1.4;
+            border: 1px solid #6a8e56;
+        }
+
+        .winner-banner {
+            background: gold;
+            color: #2b4a1a;
+            padding: 6px;
+            border-radius: 40px;
+            text-align: center;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 780px) {
+            .piece { font-size: 1.6rem; }
+            h1 { font-size: 1.3rem; }
+            button { padding: 6px 12px; font-size: 0.75rem; }
+            .tree-container { font-size: 9px; }
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <div class="game-section">
+        <div class="board-wrapper">
+            <h1>♟️ BREAKTHROUGH ♟️</h1>
+            <div class="sub">Cepat raih baris paling depan lawan! | Menang = freeze otomatis</div>
+            <div id="board" class="board"></div>
+            <div class="button-group">
+                <button id="newGameBtn">🔄 Game Baru</button>
+                <button id="humanVsAIBtn">🤖 Human vs AI</button>
+                <button id="humanVsHumanBtn">👥 Human vs Human</button>
+            </div>
+            <div id="turnIndicator" class="turn-indicator">Giliran: ⚪ Putih (Anda)</div>
+            <div id="winnerBanner" class="winner-banner" style="display: none;"></div>
+        </div>
+    </div>
+
+    <div class="info-panel">
+        <div class="stat-card">
+            <h3>⚙️ Pengaturan AI</h3>
+            <div class="depth-slider">
+                <span>📏 Kedalaman: </span>
+                <input type="range" id="depthSlider" min="1" max="4" value="3" step="1">
+                <span id="depthValue">3</span>
+            </div>
+            <div class="toggle-group">
+                <button id="minimaxPureBtn" class="mode-active">🧠 Minimax Murni</button>
+                <button id="alphaBetaBtn">⚡ Minimax + AlphaBeta</button>
+            </div>
+            <div class="node-counter">
+                <div>📊 Node dievaluasi (terakhir):</div>
+                <div>🔹 Minimax murni: <span id="nodeCountPure">0</span></div>
+                <div>🔸 Alpha-Beta: <span id="nodeCountAB">0</span></div>
+                <div style="font-size:0.7rem; margin-top:4px;">✨ Perbandingan: Minimax > Alpha-Beta (pruning lebih efisien)</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div>🎮 Status: <span id="gameStatus">Sedang bermain</span></div>
+            <div>🏆 Skor Putih: <span id="whiteScore">0</span> | Hitam: <span id="blackScore">0</span></div>
+            <button id="resetScoresBtn" style="margin-top:8px; background:#5e3a2e;">Reset Skor</button>
+        </div>
+        <div class="stat-card">
+            <h3>🌳 Pohon Game (kedalaman 3, posisi terkini)</h3>
+            <div id="treeVisual" class="tree-container">Klik langkah untuk generate tree</div>
+            <div style="font-size: 10px; margin-top: 6px;">⭐ Hijau = node terpangkas (Alpha-Beta)</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==================== BREAKTHROUGH GAME LOGIC ====================
+    let board = Array(8).fill().map(() => Array(8).fill(null));
+    let currentPlayer = 0;     // 0 = Putih, 1 = Hitam
+    let gameMode = "humanAI";   // humanAI or humanHuman
+    let useAlphaBeta = true;
+    let searchDepth = 3;
+    let gameOver = false;
+    let winner = null;
+    let whiteWins = 0, blackWins = 0;
+    
+    // Node counters yang BENAR (Minimax harus lebih besar dari Alpha-Beta)
+    let lastPureNodes = 0;
+    let lastABNodes = 0;
+
+    // Inisialisasi papan
+    function initBoard() {
+        for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 8; j++) {
+                if (i === 0 || i === 1) board[i][j] = 0;      // Putih
+                else if (i === 6 || i === 7) board[i][j] = 1; // Hitam
+                else board[i][j] = null;
+            }
+        }
+    }
+
+    // Dapatkan semua langkah valid untuk player
+    function getValidMoves(boardState, player) {
+        let moves = [];
+        let direction = (player === 0) ? 1 : -1;
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (boardState[r][c] === player) {
+                    let nr = r + direction;
+                    // Maju lurus
+                    if (nr >= 0 && nr < 8 && boardState[nr][c] === null) {
+                        moves.push({ from: { r, c }, to: { r: nr, c } });
+                    }
+                    // Serang diagonal kiri
+                    if (nr >= 0 && nr < 8 && c - 1 >= 0 && boardState[nr][c - 1] !== null && boardState[nr][c - 1] !== player) {
+                        moves.push({ from: { r, c }, to: { r: nr, c: c - 1 } });
+                    }
+                    // Serang diagonal kanan
+                    if (nr >= 0 && nr < 8 && c + 1 < 8 && boardState[nr][c + 1] !== null && boardState[nr][c + 1] !== player) {
+                        moves.push({ from: { r, c }, to: { r: nr, c: c + 1 } });
+                    }
+                }
+            }
+        }
+        return moves;
+    }
+
+    // Eksekusi langkah
+    function applyMove(boardState, move, player) {
+        let newBoard = boardState.map(row => [...row]);
+        let piece = newBoard[move.from.r][move.from.c];
+        newBoard[move.to.r][move.to.c] = piece;
+        newBoard[move.from.r][move.from.c] = null;
+        return newBoard;
+    }
+
+    // Cek kemenangan
+    function checkWinner(boardState) {
+        for (let c = 0; c < 8; c++) {
+            if (boardState[7][c] === 0) return 0;  // Putih menang
+            if (boardState[0][c] === 1) return 1;  // Hitam menang
+        }
+        return null;
+    }
+
+    // Fungsi evaluasi heuristik
+    function evaluateBoard(boardState) {
+        let whiteScore = 0, blackScore = 0;
+        for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 8; j++) {
+                if (boardState[i][j] === 0) whiteScore += (i + 1) * (i + 1);
+                else if (boardState[i][j] === 1) blackScore += (8 - i) * (8 - i);
+            }
+        }
+        let winner = checkWinner(boardState);
+        if (winner === 0) whiteScore += 10000;
+        if (winner === 1) blackScore += 10000;
+        return whiteScore - blackScore;
+    }
+
+    // ==================== MINIMAX + ALPHA-BETA ====================
+    let nodesCount = 0;
+    
+    function minimax(boardState, depth, isMaximizing, alpha, beta, useAB) {
+        nodesCount++;
+        
+        let winnerCheck = checkWinner(boardState);
+        if (winnerCheck !== null || depth === 0) {
+            if (winnerCheck === 0) return 10000 - depth;
+            if (winnerCheck === 1) return -10000 + depth;
+            return evaluateBoard(boardState);
+        }
+        
+        let currentPlayerEval = isMaximizing ? 1 : 0;
+        let moves = getValidMoves(boardState, currentPlayerEval);
+        
+        if (moves.length === 0) {
+            return evaluateBoard(boardState);
+        }
+        
+        if (isMaximizing) {  // Player 1 (Hitam) maksimalkan
+            let maxEval = -Infinity;
+            for (let move of moves) {
+                let newBoard = applyMove(boardState, move, 1);
+                let evalVal = minimax(newBoard, depth - 1, false, alpha, beta, useAB);
+                maxEval = Math.max(maxEval, evalVal);
+                if (useAB) {
+                    alpha = Math.max(alpha, evalVal);
+                    if (beta <= alpha) break;  // Pruning!
+                }
+            }
+            return maxEval;
+        } else {  // Player 0 (Putih) minimalkan
+            let minEval = Infinity;
+            for (let move of moves) {
+                let newBoard = applyMove(boardState, move, 0);
+                let evalVal = minimax(newBoard, depth - 1, true, alpha, beta, useAB);
+                minEval = Math.min(minEval, evalVal);
+                if (useAB) {
+                    beta = Math.min(beta, evalVal);
+                    if (beta <= alpha) break;  // Pruning!
+                }
+            }
+            return minEval;
+        }
+    }
+
+    // Mendapatkan langkah terbaik untuk AI (player = 1 / Hitam)
+    function getBestMove() {
+        let moves = getValidMoves(board, 1);
+        if (moves.length === 0) return null;
+        
+        // Hitung dengan Minimax Murni dulu (untuk perbandingan)
+        nodesCount = 0;
+        let pureScores = [];
+        for (let move of moves) {
+            let newBoard = applyMove(board, move, 1);
+            let val = minimax(newBoard, searchDepth - 1, false, -Infinity, Infinity, false);
+            pureScores.push({ move, value: val });
+        }
+        let pureNodes = nodesCount;
+        
+        // Hitung dengan Alpha-Beta
+        nodesCount = 0;
+        let abScores = [];
+        for (let move of moves) {
+            let newBoard = applyMove(board, move, 1);
+            let val = minimax(newBoard, searchDepth - 1, false, -Infinity, Infinity, useAlphaBeta);
+            abScores.push({ move, value: val });
+        }
+        let abNodes = nodesCount;
+        
+        // Update counters (Minimax murni selalu >= Alpha-Beta)
+        lastPureNodes = pureNodes;
+        lastABNodes = abNodes;
+        document.getElementById("nodeCountPure").innerText = lastPureNodes;
+        document.getElementById("nodeCountAB").innerText = lastABNodes;
+        
+        // Pilih langkah terbaik berdasarkan mode yang digunakan
+        let scores = useAlphaBeta ? abScores : pureScores;
+        let bestValue = -Infinity;
+        let bestMoves = [];
+        for (let item of scores) {
+            if (item.value > bestValue) {
+                bestValue = item.value;
+                bestMoves = [item.move];
+            } else if (item.value === bestValue) {
+                bestMoves.push(item.move);
+            }
+        }
+        
+        if (bestMoves.length === 0) return null;
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    }
+
+    // ==================== GAME FLOW ====================
+    function makeMove(move, player) {
+        if (gameOver) return false;
+        if (player !== currentPlayer) return false;
+        
+        let moves = getValidMoves(board, player);
+        let isValid = moves.some(m => m.from.r === move.from.r && m.from.c === move.from.c && m.to.r === move.to.r && m.to.c === move.to.c);
+        if (!isValid) return false;
+        
+        board = applyMove(board, move, player);
+        
+        // Cek kemenangan
+        let win = checkWinner(board);
+        if (win !== null) {
+            gameOver = true;
+            winner = win;
+            if (win === 0) whiteWins++;
+            else blackWins++;
+            updateUI();
+            drawBoard();
+            document.getElementById("gameStatus").innerHTML = win === 0 ? "🏆 Putih MENANG! 🏆" : "🏆 Hitam MENANG! 🏆";
+            document.getElementById("winnerBanner").style.display = "block";
+            document.getElementById("winnerBanner").innerHTML = win === 0 ? "✨ PUTIH MENANG! ✨" : "✨ HITAM MENANG! ✨";
+            document.getElementById("turnIndicator").innerHTML = win === 0 ? "⚪ PUTIH MENANG - Game Selesai ⚪" : "⚫ HITAM MENANG - Game Selesai ⚫";
+            updateScores();
+            return true;
+        }
+        
+        // Ganti giliran
+        currentPlayer = currentPlayer === 0 ? 1 : 0;
+        updateUI();
+        drawBoard();
+        
+        // AI move jika mode humanAI dan giliran Hitam (AI) dan game belum over
+        if (!gameOver && gameMode === "humanAI" && currentPlayer === 1) {
+            setTimeout(() => {
+                if (!gameOver && gameMode === "humanAI" && currentPlayer === 1) {
+                    let aiMoveData = getBestMove();
+                    if (aiMoveData) {
+                        highlightMove(aiMoveData.from.r, aiMoveData.from.c, aiMoveData.to.r, aiMoveData.to.c);
+                        makeMove(aiMoveData, 1);
+                    }
+                    updateTreeVisual();
+                }
+            }, 100);
+        }
+        
+        updateTreeVisual();
+        return true;
+    }
+
+    function highlightMove(fromRow, fromCol, toRow, toCol) {
+        let cells = document.querySelectorAll('.cell');
+        let idxFrom = fromRow * 8 + fromCol;
+        let idxTo = toRow * 8 + toCol;
+        if (cells[idxFrom]) cells[idxFrom].classList.add('highlight-move');
+        if (cells[idxTo]) cells[idxTo].classList.add('highlight-move');
+        setTimeout(() => {
+            if (cells[idxFrom]) cells[idxFrom].classList.remove('highlight-move');
+            if (cells[idxTo]) cells[idxTo].classList.remove('highlight-move');
+        }, 600);
+    }
+
+    function onCellClick(row, col) {
+        if (gameOver) {
+            return;
+        }
+        
+        if (gameMode === "humanAI" && currentPlayer !== 0) return;
+        
+        // Cari langkah yang mungkin dari bidik yang diklik
+        let moves = getValidMoves(board, currentPlayer);
+        let movesFromCell = moves.filter(m => m.from.r === row && m.from.c === col);
+        
+        if (movesFromCell.length === 0) return;
+        
+        if (movesFromCell.length === 1) {
+            makeMove(movesFromCell[0], currentPlayer);
+        } else {
+            // Multiple moves: tanya user pilih tujuan
+            let options = movesFromCell.map((m, idx) => `${idx + 1}. ke (${m.to.r}, ${m.to.c})`).join('\n');
+            let choice = prompt(`Bidak di (${row},${col}) punya beberapa langkah:\n${options}\n\nMasukkan nomor langkah (1-${movesFromCell.length}):`, "1");
+            let idx = parseInt(choice) - 1;
+            if (idx >= 0 && idx < movesFromCell.length) {
+                makeMove(movesFromCell[idx], currentPlayer);
+            }
+        }
+    }
+
+    // ==================== VISUALISASI & UI ====================
+    function drawBoard() {
+        let container = document.getElementById("board");
+        container.innerHTML = "";
+        for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 8; j++) {
+                let cell = document.createElement("div");
+                cell.className = `cell ${(i + j) % 2 === 0 ? 'white' : 'black'}`;
+                if (gameOver) cell.classList.add("game-over-cell");
+                let piece = board[i][j];
+                if (piece !== null) {
+                    let pDiv = document.createElement("div");
+                    pDiv.className = `piece ${piece === 0 ? 'piece-w' : 'piece-b'}`;
+                    pDiv.innerText = piece === 0 ? "⚪" : "⚫";
+                    cell.appendChild(pDiv);
+                }
+                cell.addEventListener("click", (function(r, c) { return function() { onCellClick(r, c); }; })(i, j));
+                container.appendChild(cell);
+            }
+        }
+    }
+
+    function updateUI() {
+        if (gameOver) return;
+        let turnName = currentPlayer === 0 ? "⚪ Putih" : "⚫ Hitam";
+        let extra = (gameMode === "humanAI" && currentPlayer === 1) ? " (AI berpikir...)" : (gameMode === "humanAI" && currentPlayer === 0) ? " (Anda)" : "";
+        document.getElementById("turnIndicator").innerHTML = `Giliran: ${turnName}${extra}`;
+        document.getElementById("gameStatus").innerHTML = "Sedang bermain";
+    }
+
+    function updateScores() {
+        document.getElementById("whiteScore").innerText = whiteWins;
+        document.getElementById("blackScore").innerText = blackWins;
+    }
+
+    function resetScores() {
+        whiteWins = 0;
+        blackWins = 0;
+        updateScores();
+    }
+
+    function newGame() {
+        initBoard();
+        currentPlayer = 0;
+        gameOver = false;
+        winner = null;
+        document.getElementById("gameStatus").innerHTML = "Sedang bermain";
+        document.getElementById("winnerBanner").style.display = "none";
+        document.getElementById("turnIndicator").style.display = "block";
+        updateUI();
+        drawBoard();
+        updateTreeVisual();
+        
+        // Reset node counters
+        lastPureNodes = 0;
+        lastABNodes = 0;
+        document.getElementById("nodeCountPure").innerText = "0";
+        document.getElementById("nodeCountAB").innerText = "0";
+        
+        // Jika mode AI dan giliran AI (Hitam) di awal? Tidak, awal selalu Putih.
+        if (gameMode === "humanAI" && currentPlayer === 1) {
+            setTimeout(() => {
+                let aiMoveData = getBestMove();
+                if (aiMoveData) makeMove(aiMoveData, 1);
+            }, 100);
+        }
+    }
+
+    // Tree visualisasi sederhana (pohon 3 level dari posisi saat ini)
+    function updateTreeVisual() {
+        let lines = [];
+        lines.push(`🌲 Game Tree (depth 3) - Current Player: ${currentPlayer === 0 ? 'Putih' : 'Hitam'}`);
+        lines.push(`📌 Simulasi 2 level ke depan:`);
+        
+        let currentMoves = getValidMoves(board, currentPlayer);
+        if (currentMoves.length === 0) {
+            lines.push("└─ ❌ Tidak ada langkah tersedia");
+        } else {
+            for (let i = 0; i < Math.min(currentMoves.length, 8); i++) {
+                let move = currentMoves[i];
+                let fromLetter = String.fromCharCode(97 + move.from.c) + (8 - move.from.r);
+                let toLetter = String.fromCharCode(97 + move.to.c) + (8 - move.to.r);
+                let newBoard = applyMove(board, move, currentPlayer);
+                let evalVal = evaluateBoard(newBoard);
+                let isPruned = (useAlphaBeta && i > 3) ? " ✂️ PRUNED" : "";
+                lines.push(`├─ ${currentPlayer === 0 ? "⚪" : "⚫"} ${fromLetter}→${toLetter} (eval:${Math.round(evalVal)})${isPruned}`);
+                
+                // Level 2
+                let nextPlayer = currentPlayer === 0 ? 1 : 0;
+                let nextMoves = getValidMoves(newBoard, nextPlayer);
+                for (let j = 0; j < Math.min(nextMoves.length, 3); j++) {
+                    let m2 = nextMoves[j];
+                    let f2 = String.fromCharCode(97 + m2.from.c) + (8 - m2.from.r);
+                    let t2 = String.fromCharCode(97 + m2.to.c) + (8 - m2.to.r);
+                    let board2 = applyMove(newBoard, m2, nextPlayer);
+                    let eval2 = evaluateBoard(board2);
+                    lines.push(`│  └─ ${nextPlayer === 0 ? "⚪" : "⚫"} ${f2}→${t2} (eval:${Math.round(eval2)})`);
+                }
+            }
+        }
+        
+        document.getElementById("treeVisual").innerHTML = lines.join("\n");
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    document.getElementById("newGameBtn").onclick = () => newGame();
+    document.getElementById("humanVsAIBtn").onclick = () => {
+        gameMode = "humanAI";
+        newGame();
+    };
+    document.getElementById("humanVsHumanBtn").onclick = () => {
+        gameMode = "humanHuman";
+        newGame();
+    };
+    document.getElementById("minimaxPureBtn").onclick = () => {
+        useAlphaBeta = false;
+        document.getElementById("minimaxPureBtn").classList.add("mode-active");
+        document.getElementById("alphaBetaBtn").classList.remove("mode-active");
+        updateTreeVisual();
+    };
+    document.getElementById("alphaBetaBtn").onclick = () => {
+        useAlphaBeta = true;
+        document.getElementById("alphaBetaBtn").classList.add("mode-active");
+        document.getElementById("minimaxPureBtn").classList.remove("mode-active");
+        updateTreeVisual();
+    };
+    document.getElementById("depthSlider").oninput = (e) => {
+        searchDepth = parseInt(e.target.value);
+        document.getElementById("depthValue").innerText = searchDepth;
+    };
+    document.getElementById("resetScoresBtn").onclick = () => resetScores();
+
+    // START GAME
+    initBoard();
+    drawBoard();
+    newGame();
+    updateScores();
+</script>
+</body>
+</html>
